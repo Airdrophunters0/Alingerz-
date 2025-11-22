@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlignerZ - Revolutionary Token Vesting</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0a0e27;
+            overflow: hidden;
+        }
+
+        #canvas {
+            display: block;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(26, 31, 58, 0.9);
+            padding: 15px 30px;
+            border-radius: 50px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(79, 209, 197, 0.3);
+            z-index: 1000;
+        }
+
+        button {
+            background: linear-gradient(135deg, #4fd1c5 0%, #3182ce 100%);
+            border: none;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(79, 209, 197, 0.4);
+        }
+
+        .progress {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4fd1c5 0%, #3182ce 100%);
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .timer {
+            color: #4fd1c5;
+            font-size: 14px;
+            font-weight: bold;
+            min-width: 50px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div class="controls">
+        <button id="playBtn">▶ Play</button>
+        <div class="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="timer" id="timer">0:00</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const playBtn = document.getElementById('playBtn');
+        const progressBar = document.getElementById('progressBar');
+        const timer = document.getElementById('timer');
+
+        canvas.width = 1920;
+        canvas.height = 1080;
+
+        let animationTime = 0;
+        let isPlaying = false;
+        let animationId = null;
+        const totalDuration = 120; // 2 minutes in seconds
+
+        // Particle system
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2 + 1;
+                this.opacity = Math.random() * 0.5 + 0.2;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) {
+                    this.reset();
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = `rgba(79, 209, 197, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        const particles = Array.from({ length: 100 }, () => new Particle());
+
+        // Drawing functions
+        function drawBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#0a0e27');
+            gradient.addColorStop(1, '#1a1f3a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+        }
+
+        function drawText(text, x, y, size, color = '#ffffff', align = 'center', weight = 'normal') {
+            ctx.font = `${weight} ${size}px Arial, sans-serif`;
+            ctx.fillStyle = color;
+            ctx.textAlign = align;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y);
+        }
+
+        function drawGlowText(text, x, y, size, color = '#4fd1c5') {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 20;
+            drawText(text, x, y, size, color, 'center', 'bold');
+            ctx.shadowBlur = 0;
+        }
+
+        function drawToken(x, y, size, rotation) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+            
+            const gradient = ctx.createRadialGradient(0, 0, size * 0.3, 0, 0, size);
+            gradient.addColorStop(0, '#4fd1c5');
+            gradient.addColorStop(0.7, '#3182ce');
+            gradient.addColorStop(1, '#2c5282');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(0, 0, size, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${size * 0.6}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Z', 0, 0);
+            
+            ctx.restore();
+        }
+
+        function drawNFTCard(x, y, width, height, time) {
+            const bounce = Math.sin(time * 3) * 5;
+            
+            ctx.save();
+            ctx.shadowColor = 'rgba(79, 209, 197, 0.5)';
+            ctx.shadowBlur = 20;
+            
+            const gradient = ctx.createLinearGradient(x, y, x + width, y + height);
+            gradient.addColorStop(0, '#2d3748');
+            gradient.addColorStop(1, '#1a202c');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(x, y + bounce, width, height);
+            
+            ctx.strokeStyle = '#4fd1c5';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y + bounce, width, height);
+            
+            ctx.shadowBlur = 0;
+            ctx.restore();
+            
+            drawText('TVS NFT', x + width / 2, y + 40 + bounce, 28, '#4fd1c5', 'center', 'bold');
+            drawToken(x + width / 2, y + height / 2 + bounce, 40, time);
+        }
+
+        function drawProgressBar(x, y, width, height, progress, label) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillRect(x, y, width, height);
+            
+            const gradient = ctx.createLinearGradient(x, y, x + width, y);
+            gradient.addColorStop(0, '#4fd1c5');
+            gradient.addColorStop(1, '#3182ce');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(x, y, width * progress, height);
+            
+            ctx.strokeStyle = '#4fd1c5';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            
+            if (label) {
+                drawText(label, x + width / 2, y - 25, 24, '#ffffff', 'center', 'bold');
+            }
+        }
+
+        function drawFireEffect(x, y, size) {
+            for (let i = 0; i < 20; i++) {
+                const angle = (Math.random() * Math.PI * 2);
+                const distance = Math.random() * size;
+                const px = x + Math.cos(angle) * distance;
+                const py = y + Math.sin(angle) * distance;
+                
+                const gradient = ctx.createRadialGradient(px, py, 0, px, py, 15);
+                gradient.addColorStop(0, 'rgba(255, 150, 0, 0.8)');
+                gradient.addColorStop(0.5, 'rgba(255, 100, 0, 0.4)');
+                gradient.addColorStop(1, 'rgba(255, 50, 0, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(px, py, 15, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawLock(x, y, size, locked) {
+            ctx.fillStyle = locked ? '#ed8936' : '#4fd1c5';
+            ctx.fillRect(x - size * 0.3, y, size * 0.6, size * 0.7);
+            
+            ctx.strokeStyle = locked ? '#ed8936' : '#4fd1c5';
+            ctx.lineWidth = size * 0.15;
+            ctx.beginPath();
+            ctx.arc(x, y, size * 0.35, Math.PI, 0, true);
+            ctx.stroke();
+        }
+
+        // Scene rendering
+        function renderScene() {
+            drawBackground();
+            
+            const t = animationTime;
+            
+            // Scene 1: Problem Statement (0-10s)
+            if (t < 10) {
+                const fade = Math.min(t / 1, 1);
+                ctx.globalAlpha = fade;
+                
+                drawGlowText('ALIGNERZ', canvas.width / 2, 200, 120);
+                drawText('The Problem with Traditional ICOs', canvas.width / 2, 400, 48, '#ffffff');
+                
+                const xPos = canvas.width / 2 - 200;
+                drawText('❌ First-come, first-served', xPos, 550, 36, '#ff6b6b', 'left');
+                drawText('❌ Whales dominate', xPos, 620, 36, '#ff6b6b', 'left');
+                drawText('❌ No commitment incentive', xPos, 690, 36, '#ff6b6b', 'left');
+                
+                ctx.globalAlpha = 1;
+            }
+            
+            // Scene 2: How it works (10-40s)
+            else if (t < 40) {
+                const sceneTime = t - 10;
+                const fade = Math.min(sceneTime / 1, 1);
+                ctx.globalAlpha = fade;
+                
+                drawGlowText('How AlignerZ Works', canvas.width / 2, 150, 80);
+                
+                drawText('Bid with the LONGEST vesting schedule', canvas.width / 2, 300, 42, '#4fd1c5');
+                drawText('to win allocation', canvas.width / 2, 360, 42, '#4fd1c5');
+                
+                const bidHeight = 600 - (sceneTime % 15) * 20;
+                drawProgressBar(600, bidHeight, 100, 400 - bidHeight, 1, '');
+                drawText('Your Bid', 650, 470, 28, '#ffffff');
+                
+                drawProgressBar(850, 700, 100, 200, 0.5, '');
+                drawText('Others', 900, 470, 28, '#ffffff');
+                
+                drawProgressBar(1100, 750, 100, 150, 0.3, '');
+                drawText('Others', 1150, 470, 28, '#ffffff');
+                
+                if (sceneTime > 5) {
+                    drawText('✅ Lose? Get FULL REFUND', canvas.width / 2, 900, 36, '#48bb78');
+                    drawText('(minus gas fees)', canvas.width / 2, 950, 28, '#a0aec0');
+                }
+                
+                ctx.globalAlpha = 1;
+            }
+            
+            // Scene 3: TVS Feature (40-65s)
+            else if (t < 65) {
+                const sceneTime = t - 40;
+                const fade = Math.min(sceneTime / 1, 1);
+                ctx.globalAlpha = fade;
+                
+                drawGlowText('Tokenized Vesting Schedules (TVS)', canvas.width / 2, 150, 70);
+                
+                drawText('Your vesting schedule becomes an NFT!', canvas.width / 2, 280, 40, '#ffffff');
+                
+                drawNFTCard(400, 400, 300, 400, sceneTime);
+                
+                const arrow1X = 750;
+                const arrow2X = 800;
+                ctx.strokeStyle = '#4fd1c5';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(arrow1X, 500);
+                ctx.lineTo(arrow2X + 200, 450);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(arrow1X, 600);
+                ctx.lineTo(arrow2X + 200, 600);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(arrow1X, 700);
+                ctx.lineTo(arrow2X + 200, 750);
+                ctx.stroke();
+                
+                drawText('🔄 Trade on markets', 1050, 450, 32, '#ffffff', 'left');
+                drawText('💰 Use as DeFi collateral', 1050, 600, 32, '#ffffff', 'left');
+                drawText('🗳️ Voting power', 1050, 750, 32, '#ffffff', 'left');
+                
+                ctx.globalAlpha = 1;
+            }
+            
+            // Scene 4: Buyback & Revenue (65-85s)
+            else if (t < 85) {
+                const sceneTime = t - 65;
+                const fade = Math.min(sceneTime / 1, 1);
+                ctx.globalAlpha = fade;
+                
+                drawGlowText('Revenue Sharing & Buyback', canvas.width / 2, 150, 80);
+                
+                drawText('Quarterly Profit Distribution', canvas.width / 2, 300, 48, '#ffffff');
+                
+                const tokens = 8;
+                const radius = 250;
+                for (let i = 0; i < tokens; i++) {
+                    const angle = (i / tokens) * Math.PI * 2 - Math.PI / 2;
+                    const x = canvas.width / 2 + Math.cos(angle) * radius;
+                    const y = 600 + Math.sin(angle) * radius;
+                    drawToken(x, y, 50, sceneTime + i);
+                }
+                
+                drawText('💎 Buyback & Burn', canvas.width / 2, 600, 48, '#4fd1c5');
+                
+                if (sceneTime > 3) {
+                    drawFireEffect(canvas.width / 2, 600, 100);
+                }
+                
+                if (sceneTime > 8) {
+                    drawText('Token value increases over time', canvas.width / 2, 900, 36, '#48bb78');
+                }
+                
+                ctx.globalAlpha = 1;
+            }
+            
+            // Scene 5: Transparency (85-105s)
+            else if (t < 105) {
+                const sceneTime = t - 85;
+                const fade = Math.min(sceneTime / 1, 1);
+                ctx.globalAlpha = fade;
+                
+                drawGlowText('Complete Transparency', canvas.width / 2, 150, 80);
+                
+                drawText('🔒 Hash-Locked Bidding Window', canvas.width / 2, 350, 44, '#ffffff');
+                drawText('No manipulation or front-running', canvas.width / 2, 420, 36, '#a0aec0');
+                
+                const lockSize = 120;
+                drawLock(canvas.width / 2, 580, lockSize, sceneTime < 8);
+                
+                if (sceneTime > 10) {
+                    drawText('👔 CEO Salary Aligned', canvas.width / 2, 780, 44, '#4fd1c5');
+                    drawText('Tied to LOWEST token price', canvas.width / 2, 850, 36, '#ffffff');
+                    drawText('We succeed together! 🤝', canvas.width / 2, 920, 36, '#48bb78');
+                }
+                
+                ctx.globalAlpha = 1;
+            }
+            
+            // Scene 6: Call to Action (105-120s)
+            else {
+                const sceneTime = t - 105;
+                const fade = Math.min(sceneTime / 1, 1);
+                const pulse = Math.sin(sceneTime * 3) * 0.1 + 1;
+                
+                ctx.globalAlpha = fade;
+                
+                ctx.save();
+                ctx.translate(canvas.width / 2, 400);
+                ctx.scale(pulse, pulse);
+                ctx.translate(-canvas.width / 2, -400);
+                drawGlowText('Join the Revolution!', canvas.width / 2, 400, 90);
+                ctx.restore();
+                
+                drawText('🚀 Fair allocation for true believers', canvas.width / 2, 550, 40, '#ffffff');
+                drawText('💎 Reward diamond hands', canvas.width / 2, 620, 40, '#ffffff');
+                drawText('🔥 Deflationary tokenomics', canvas.width / 2, 690, 40, '#ffffff');
+                
+                ctx.save();
+                ctx.translate(canvas.width / 2, 850);
+                ctx.scale(pulse, pulse);
+                ctx.translate(-canvas.width / 2, -850);
+                drawGlowText('alignerz.bid', canvas.width / 2, 850, 70);
+                ctx.restore();
+                
+                if (sceneTime > 5) {
+                    drawText('Start bidding today!', canvas.width / 2, 950, 36, '#48bb78');
+                }
+                
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function animate() {
+            if (!isPlaying) return;
+
+            renderScene();
+            
+            animationTime += 1 / 60;
+            const progress = (animationTime / totalDuration) * 100;
+            progressBar.style.width = `${Math.min(progress, 100)}%`;
+            
+            const mins = Math.floor(animationTime / 60);
+            const secs = Math.floor(animationTime % 60);
+            timer.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+            if (animationTime >= totalDuration) {
+                isPlaying = false;
+                playBtn.textContent = '↻ Replay';
+                animationTime = 0;
+                return;
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        playBtn.addEventListener('click', () => {
+            if (!isPlaying) {
+                isPlaying = true;
+                playBtn.textContent = '⏸ Pause';
+                if (animationTime >= totalDuration) {
+                    animationTime = 0;
+                }
+                animate();
+            } else {
+                isPlaying = false;
+                playBtn.textContent = '▶ Play';
+                cancelAnimationFrame(animationId);
+            }
+        });
+
+        // Initial render
+        renderScene();
+    </script>
+</body>
+  </html>
